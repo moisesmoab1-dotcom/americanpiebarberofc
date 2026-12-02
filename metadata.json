@@ -1,0 +1,6 @@
+{
+  "name": "American Pie Barber",
+  "description": "Bio site profissional e sistema de agendamento online em tempo real para a barbearia American Pie Barber.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

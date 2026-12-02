@@ -1,0 +1,318 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(slotId) {
+      return slotId is string && slotId.size() >= 16 && slotId.size() <= 20 && slotId.matches('^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$');
+    }
+
+    function isValidPhoneHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'moisesmoab1@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'moisesmoab1@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Validation Blueprints
+    function isValidAppointment(data, appointmentId) {
+      return data.keys().hasAll([
+        'appointmentId', 'customerName', 'customerPhone', 'phoneHash',
+        'services', 'serviceIds', 'totalPrice', 'promoApplied',
+        'appointmentDate', 'appointmentTime', 'slotId', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'appointmentId', 'customerName', 'customerPhone', 'phoneHash',
+        'services', 'serviceIds', 'totalPrice', 'promoApplied',
+        'appointmentDate', 'appointmentTime', 'slotId', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.appointmentId is string && data.appointmentId == appointmentId
+      && isValidId(data.appointmentId)
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80
+      && data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 22
+      && isValidPhoneHash(data.phoneHash)
+      && data.services is list && data.services.size() >= 1 && data.services.size() <= 6
+      && data.services[0] is string && data.services[0].size() >= 1 && data.services[0].size() <= 60
+      && data.serviceIds is list && data.serviceIds.size() >= 1 && data.serviceIds.size() <= 6
+      && data.serviceIds[0] is string && data.serviceIds[0].size() >= 1 && data.serviceIds[0].size() <= 40
+      && data.totalPrice is number && data.totalPrice >= 0 && data.totalPrice <= 10000
+      && data.promoApplied is bool
+      && data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.appointmentTime is string && data.appointmentTime.size() == 5 && data.appointmentTime.matches('^\\d{2}:\\d{2}$')
+      && isValidSlotId(data.slotId)
+      && data.slotId == data.appointmentDate + '_' + data.appointmentTime[0:2] + '-' + data.appointmentTime[3:5]
+      && data.status is string && data.status in ['pending', 'confirmed', 'completed', 'cancelled']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSlotLock(data, slotId) {
+      return data.keys().hasAll(['slotId', 'date', 'time', 'appointmentId', 'createdAt'])
+      && data.keys().hasOnly(['slotId', 'date', 'time', 'appointmentId', 'createdAt'])
+      && isValidSlotId(data.slotId) && data.slotId == slotId
+      && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.time is string && data.time.size() == 5 && data.time.matches('^\\d{2}:\\d{2}$')
+      && data.slotId == data.date + '_' + data.time[0:2] + '-' + data.time[3:5]
+      && isValidId(data.appointmentId)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidCustomerLoyalty(data, phoneHash) {
+      return data.keys().hasAll([
+        'phoneHash', 'hasCompletedCut', 'promoReserved',
+        'lastAppointmentId', 'lastBookingAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'phoneHash', 'hasCompletedCut', 'promoReserved',
+        'lastAppointmentId', 'lastBookingAt', 'updatedAt'
+      ])
+      && isValidPhoneHash(data.phoneHash) && data.phoneHash == phoneHash
+      && data.hasCompletedCut is bool
+      && data.promoReserved is bool
+      && isValidId(data.lastAppointmentId)
+      && data.lastBookingAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockedSlot(data, slotId) {
+      return data.keys().hasAll(['slotId', 'date', 'time', 'reason', 'createdAt'])
+      && data.keys().hasOnly(['slotId', 'date', 'time', 'reason', 'createdAt'])
+      && isValidSlotId(data.slotId) && data.slotId == slotId
+      && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.time is string && data.time.size() == 5 && data.time.matches('^\\d{2}:\\d{2}$')
+      && data.slotId == data.date + '_' + data.time[0:2] + '-' + data.time[3:5]
+      && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'businessHours', 'lunchBreak', 'workingDays',
+        'servicePrices', 'promotionSettings', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'businessHours', 'lunchBreak', 'workingDays',
+        'servicePrices', 'promotionSettings', 'updatedAt'
+      ])
+      && data.businessHours is map
+      && data.businessHours.keys().hasAll(['start', 'end', 'slotIntervalMinutes'])
+      && data.businessHours.keys().hasOnly(['start', 'end', 'slotIntervalMinutes'])
+      && data.businessHours.start is string && data.businessHours.start.size() == 5
+      && data.businessHours.end is string && data.businessHours.end.size() == 5
+      && data.businessHours.slotIntervalMinutes is number && data.businessHours.slotIntervalMinutes in [15, 30, 45, 60]
+      && data.lunchBreak is map
+      && data.lunchBreak.keys().hasAll(['enabled', 'start', 'end'])
+      && data.lunchBreak.keys().hasOnly(['enabled', 'start', 'end'])
+      && data.lunchBreak.enabled is bool
+      && data.lunchBreak.start is string && data.lunchBreak.start.size() <= 5
+      && data.lunchBreak.end is string && data.lunchBreak.end.size() <= 5
+      && data.workingDays is list && data.workingDays.size() >= 1 && data.workingDays.size() <= 7
+      && data.workingDays[0] is number
+      && data.servicePrices is map
+      && data.promotionSettings is map
+      && data.promotionSettings.keys().hasAll(['enabled', 'serviceId', 'promoPrice', 'originalPrice', 'title'])
+      && data.promotionSettings.keys().hasOnly(['enabled', 'serviceId', 'promoPrice', 'originalPrice', 'title'])
+      && data.promotionSettings.enabled is bool
+      && data.promotionSettings.serviceId is string && data.promotionSettings.serviceId.size() <= 40
+      && data.promotionSettings.promoPrice is number && data.promotionSettings.promoPrice >= 0
+      && data.promotionSettings.originalPrice is number && data.promotionSettings.originalPrice >= 0
+      && data.promotionSettings.title is string && data.promotionSettings.title.size() <= 100
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+      && data.uid is string && data.uid == adminId && data.uid.size() >= 6 && data.uid.size() <= 128
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+      && data.createdAt is timestamp;
+    }
+
+    // 1. Appointments (Contains PII — Admin-only read/update/delete; public atomic create)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isAdmin();
+      allow list: if isBootstrappedAdmin() && resource.data.appointmentDate is string;
+
+      allow create: if isValidId(appointmentId)
+        && isValidAppointment(incoming(), appointmentId)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/slots/$(incoming().slotId))
+        && !exists(/databases/$(database)/documents/blockedSlots/$(incoming().slotId))
+        && existsAfter(/databases/$(database)/documents/slots/$(incoming().slotId))
+        && getAfter(/databases/$(database)/documents/slots/$(incoming().slotId)).data.appointmentId == appointmentId
+        && existsAfter(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash))
+        && getAfter(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash)).data.lastAppointmentId == appointmentId
+        && (
+          incoming().promoApplied == false
+          || (
+            (
+              !exists(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash))
+              || (
+                get(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash)).data.hasCompletedCut == false
+                && get(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash)).data.promoReserved == false
+              )
+            )
+            && getAfter(/databases/$(database)/documents/customerLoyalty/$(incoming().phoneHash)).data.promoReserved == true
+          )
+        );
+
+      allow update: if isValidId(appointmentId)
+        && isAdmin()
+        && isValidAppointment(incoming(), appointmentId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().appointmentId == existing().appointmentId
+        && incoming().phoneHash == existing().phoneHash
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && existing().status != 'cancelled';
+
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+
+    // 2. Slots (Non-PII occupancy locks for real-time availability & atomic double-booking prevention)
+    match /slots/{slotId} {
+      allow get: if isValidSlotId(slotId);
+      allow list: if resource.data.date is string && resource.data.date.size() == 10;
+
+      allow create: if isValidSlotId(slotId)
+        && isValidSlotLock(incoming(), slotId)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/blockedSlots/$(slotId))
+        && existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId))
+        && getAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.slotId == slotId;
+
+      allow update: if false;
+      allow delete: if isValidSlotId(slotId) && isAdmin();
+    }
+
+    // 3. Customer Loyalty (Privacy-safe SHA-256 phone hash tracker, zero PII)
+    match /customerLoyalty/{phoneHash} {
+      allow get: if isValidPhoneHash(phoneHash);
+      allow list: if isBootstrappedAdmin() && resource.data.phoneHash is string;
+
+      allow create: if isValidPhoneHash(phoneHash)
+        && isValidCustomerLoyalty(incoming(), phoneHash)
+        && incoming().hasCompletedCut == false
+        && incoming().lastBookingAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/appointments/$(incoming().lastAppointmentId))
+        && getAfter(/databases/$(database)/documents/appointments/$(incoming().lastAppointmentId)).data.phoneHash == phoneHash;
+
+      allow update: if isValidPhoneHash(phoneHash)
+        && isValidCustomerLoyalty(incoming(), phoneHash)
+        && incoming().phoneHash == existing().phoneHash
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin marks completed cut or resets promo on cancellation
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hasCompletedCut', 'promoReserved', 'updatedAt'])
+          )
+          ||
+          // Tier 2: Public booking transaction updates lastBookingAt / promoReserved with 30s anti-spam cooldown
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['promoReserved', 'lastAppointmentId', 'lastBookingAt', 'updatedAt'])
+            && incoming().hasCompletedCut == existing().hasCompletedCut
+            && incoming().lastBookingAt == request.time
+            && request.time >= existing().lastBookingAt + duration.value(30, 's')
+            && (
+              (existing().hasCompletedCut == false && existing().promoReserved == false)
+              || incoming().promoReserved == existing().promoReserved
+            )
+            && existsAfter(/databases/$(database)/documents/appointments/$(incoming().lastAppointmentId))
+            && getAfter(/databases/$(database)/documents/appointments/$(incoming().lastAppointmentId)).data.phoneHash == phoneHash
+          )
+        );
+
+      allow delete: if isValidPhoneHash(phoneHash) && isAdmin();
+    }
+
+    // 4. Blocked Slots (Admin manual blocks, non-PII)
+    match /blockedSlots/{slotId} {
+      allow get: if isValidSlotId(slotId);
+      allow list: if resource.data.date is string && resource.data.date.size() == 10;
+
+      allow create: if isValidSlotId(slotId)
+        && isAdmin()
+        && isValidBlockedSlot(incoming(), slotId)
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidSlotId(slotId)
+        && isAdmin()
+        && isValidBlockedSlot(incoming(), slotId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reason']);
+
+      allow delete: if isValidSlotId(slotId) && isAdmin();
+    }
+
+    // 5. Settings (Publicly readable operational hours & lunch break; admin writable)
+    match /settings/{settingId} {
+      allow get: if settingId == 'barbershop';
+      allow list: if false;
+
+      allow create: if settingId == 'barbershop'
+        && isAdmin()
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if settingId == 'barbershop'
+        && isAdmin()
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessHours', 'lunchBreak', 'workingDays',
+          'servicePrices', 'promotionSettings', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 6. Admins registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrappedAdmin() && resource.data.uid is string;
+      allow create, update: if isValidId(adminId)
+        && isBootstrappedAdmin()
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+  }
+}

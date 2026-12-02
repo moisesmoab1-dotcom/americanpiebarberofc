@@ -1,0 +1,311 @@
+{
+  "entities": {
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Barbershop appointment booking with customer contact info, selected services, pricing, slot lock reference, and status.",
+      "type": "object",
+      "properties": {
+        "appointmentId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique booking identifier matching document ID."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Customer full name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 22,
+          "description": "Customer WhatsApp / phone number."
+        },
+        "phoneHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hash of normalized phone digits for privacy-safe loyalty lookup."
+        },
+        "services": {
+          "type": "array",
+          "description": "Display names of selected barbershop services."
+        },
+        "serviceIds": {
+          "type": "array",
+          "description": "Identifiers of selected barbershop services."
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Total calculated price in BRL."
+        },
+        "promoApplied": {
+          "type": "boolean",
+          "description": "Whether the first-cut R$ 20,00 promotion was applied."
+        },
+        "appointmentDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Appointment date in YYYY-MM-DD format."
+        },
+        "appointmentTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$",
+          "description": "Appointment start time in HH:mm format."
+        },
+        "slotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$",
+          "description": "Deterministic slot key YYYY-MM-DD_HH-mm."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "completed", "cancelled"],
+          "description": "Lifecycle status of the appointment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "appointmentId",
+        "customerName",
+        "customerPhone",
+        "phoneHash",
+        "services",
+        "serviceIds",
+        "totalPrice",
+        "promoApplied",
+        "appointmentDate",
+        "appointmentTime",
+        "slotId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Publicly readable non-PII lock document guaranteeing atomic exclusivity per date and time slot.",
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "appointmentId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slotId", "date", "time", "appointmentId", "createdAt"]
+    },
+    "CustomerLoyalty": {
+      "title": "CustomerLoyalty",
+      "description": "Privacy-preserving loyalty and anti-spam tracker keyed by SHA-256 phone hash (contains zero PII).",
+      "type": "object",
+      "properties": {
+        "phoneHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "hasCompletedCut": {
+          "type": "boolean"
+        },
+        "promoReserved": {
+          "type": "boolean"
+        },
+        "lastAppointmentId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastBookingAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "phoneHash",
+        "hasCompletedCut",
+        "promoReserved",
+        "lastAppointmentId",
+        "lastBookingAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedSlot": {
+      "title": "BlockedSlot",
+      "description": "Manually blocked time slot managed by barbershop administrator.",
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slotId", "date", "time", "reason", "createdAt"]
+    },
+    "BarbershopSettings": {
+      "title": "BarbershopSettings",
+      "description": "Operational hours, configurable lunch break, working days, service prices, and promotion settings.",
+      "type": "object",
+      "properties": {
+        "businessHours": {
+          "type": "object"
+        },
+        "lunchBreak": {
+          "type": "object"
+        },
+        "workingDays": {
+          "type": "array"
+        },
+        "servicePrices": {
+          "type": "object"
+        },
+        "promotionSettings": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "businessHours",
+        "lunchBreak",
+        "workingDays",
+        "servicePrices",
+        "promotionSettings",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized barbershop administrator account record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/appointments/{appointmentId}": {
+      "schema": {
+        "$ref": "#/entities/Appointment"
+      },
+      "description": "Private PII-containing appointment records. Public may create only atomically with a SlotLock; only verified admin can read, update, or delete."
+    },
+    "/slots/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/SlotLock"
+      },
+      "description": "Non-PII real-time slot occupancy locks. Prevents concurrent double-booking."
+    },
+    "/customerLoyalty/{phoneHash}": {
+      "schema": {
+        "$ref": "#/entities/CustomerLoyalty"
+      },
+      "description": "Privacy-safe SHA-256 phone hash tracker for first-cut promo eligibility and anti-spam rate limiting."
+    },
+    "/blockedSlots/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/BlockedSlot"
+      },
+      "description": "Admin-managed manual slot blocks."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/BarbershopSettings"
+      },
+      "description": "Publicly readable barbershop operating config (doc id: barbershop); writable only by admin."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Admin authorization registry."
+    }
+  }
+}

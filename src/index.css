@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #06070A;
+    color: #F1F5F9;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Oswald', system-ui, sans-serif;
+  }
+
+  .font-mono-nums {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Electric neon blue glow utilities */
+.neon-blue-glow {
+  box-shadow: 0 0 24px rgba(37, 99, 235, 0.35), 0 0 64px rgba(56, 189, 248, 0.14);
+}
+
+.neon-blue-border {
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.american-stripe-line {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(239, 68, 68, 0.75) 0px,
+    rgba(239, 68, 68, 0.75) 14px,
+    rgba(248, 250, 252, 0.8) 14px,
+    rgba(248, 250, 252, 0.8) 28px,
+    rgba(37, 99, 235, 0.9) 28px,
+    rgba(37, 99, 235, 0.9) 42px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
