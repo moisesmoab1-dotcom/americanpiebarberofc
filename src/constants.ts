@@ -25,7 +25,7 @@ export const CAROUSEL_IMAGES = [
   },
 ];
 
-export const WHATSAPP_LINK = 'https://wa.link/udni6r';
+export const WHATSAPP_LINK = 'https://wa.link/4sw7jf';
 export const MAPS_LINK = 'https://maps.app.goo.gl/zvVQAvFeC6zpeFoa9';
 export const INSTAGRAM_LINK =
   'https://www.instagram.com/americanpiebarberofc?fqnt=MW54Z3ZtOWIyZmFjOA==';
